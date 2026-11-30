@@ -1,0 +1,20 @@
+name: probe
+on:
+  workflow_dispatch:
+    inputs:
+      pr:
+        required: true
+permissions:
+  contents: write
+  pull-requests: write
+jobs:
+  merge:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ inputs.pr }}
+        run: |
+          read -r id head <<<"$(gh api repos/${{ github.repository }}/pulls/$PR -q '.node_id+" "+.head.sha')"
+          gh api graphql -f query='mutation($input:MergePullRequestInput!){mergePullRequest(input:$input){pullRequest{merged headRefOid}}}' \
+            -F "input[pullRequestId]=$id" -F "input[expectedHeadOid]=$head" -F "input[mergeMethod]=MERGE" -F "input[commitBody]=probe" || true
